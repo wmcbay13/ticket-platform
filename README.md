@@ -49,6 +49,12 @@ Reactivate the virtual environment with `source .local/venv/bin/activate` when r
 
 Bootstrap creates `ticket-platform` with one control-plane and two workers. It installs Cilium and Argo CD from the same pinned values that Argo CD subsequently manages, creates local credentials, and applies the root Argo application. Argo CD installs the remaining components. Bootstrap then configures a MetalLB address pool from the actual Docker subnet. The pool, credentials, kubeconfig, caches, and PostgreSQL data live under ignored `.local/`.
 
+The cluster follows GitHub, not your local checkout. Argo CD deploys the app from the `gitops-demo` branch of `https://github.com/wmcbay13/ticket-platform.git`. The same branch supplies the chart versions and values for the platform components; the charts themselves come from their public Helm repositories. Apart from the bootstrap steps below, manifest changes must be on that branch to reach the cluster, and application code must be in a published image that the branch references.
+
+Bootstrap takes these from local files: the kind configuration, the kind node image version and first-install chart versions in `versions.env`, the first install of Cilium and Argo CD, the app namespaces, the generated credentials, the root Argo application, and the MetalLB pool. Argo CD then manages Cilium, Argo CD itself, and the app namespaces from the branch.
+
+Every cluster bootstrapped with these manifests follows the same branch, so a push to it affects all of them. The repository URL is hardcoded in the manifests: a cluster bootstrapped from a fork still deploys from the original repository.
+
 Open the application URL printed by `make status`. The MetalLB IP is reachable from the Linux host. No public DNS or internet-facing listener is configured.
 
 ```bash
@@ -82,6 +88,8 @@ flowchart LR
 
 See the step-by-step [demo runbook](docs/runbook.md).
 
+`make canary-good`, `make canary-fail`, and `make canary-restore` commit and push to `gitops-demo` on your clone's `origin`, so they need push access there. Without it, the push is rejected and the cluster does not change, so skip these three commands. A push to the original repository affects [every cluster that follows the branch](#get-started). In a fork's clone, they target the fork's `gitops-demo`, which the cluster does not watch, and fail if the fork has no such branch. The other commands in the table do not need push access.
+
 | Command | Demonstration |
 | --- | --- |
 | `make smoke` | Success, decline, retry, and duplicate-safe reservations |
@@ -92,10 +100,10 @@ See the step-by-step [demo runbook](docs/runbook.md).
 | `make failure-worker-node` | Stop the stateless worker node, verify recovery, then restore it |
 | `make policy-test` | Authorized database traffic succeeds; unauthorized API/database traffic fails |
 | `make drift-demo` | Argo CD repairs a live CPU-request change |
-| `make canary-good` | Publish a healthy booking template revision |
-| `make canary-fail` | Publish an intentionally failing booking canary |
+| `make canary-good` | Publish a healthy booking template revision (pushes to `gitops-demo`) |
+| `make canary-fail` | Publish an intentionally failing booking canary (pushes to `gitops-demo`) |
 | `make canary-traffic` | Generate booking traffic for analysis (ten minutes by default) |
-| `make canary-restore` | Restore the canonical booking template after demos |
+| `make canary-restore` | Restore the canonical booking template after demos (pushes to `gitops-demo`) |
 
 Load summaries are saved under `.local/results/`. The load scenario checks fewer than 1% failed requests and p95 below 500 ms; these are demo acceptance targets, not hardware-independent capacity claims. See [validation evidence](docs/validation.md) for measured results.
 

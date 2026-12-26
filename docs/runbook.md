@@ -24,6 +24,10 @@ Run `make policy-test`: a pod with the permitted migration identity can reach Po
 
 ## 4. Progressive release
 
+`make canary-good`, `make canary-fail`, and `make canary-restore` commit and push to `gitops-demo` on your clone's `origin`, so they need push access there. Without it, the push is rejected and the cluster does not change, so skip these three commands. Every cluster bootstrapped with this repository's manifests follows that branch in the original repository, so a push there affects all of them. In a fork's clone, the commands target the fork's `gitops-demo`, which the cluster does not watch, and fail if the fork has no such branch. See [what the cluster deploys from GitHub](../README.md#get-started).
+
+The next normal pipeline promotion replaces these demo changes with its canonical configuration. Avoid running a demo release concurrently with an application release; conflicting pushes fail rather than force-overwrite another release.
+
 Keep traffic running while changing the booking template:
 
 ```bash
@@ -38,9 +42,7 @@ kubectl --context kind-ticket-platform -n ticket get analysisruns -w
 
 The healthy revision progresses through 10%, 50%, and 100% after its quality checks. Use the Rollouts conditions and AnalysisRun metric results as evidence. Without sufficient traffic the release pauses; no-data does not count as success. If an analysis is inconclusive, keep traffic running and retry the analysis through the Rollouts UI/CLI after inspecting its measurements. Do not skip the analysis or bypass failed quality checks.
 
-Then run `make canary-fail` while `make canary-traffic` continues. The canary remains healthy at `/healthz` but deliberately returns 503 for API calls. Prometheus detects the canary's failures and Rollouts aborts to stable routing. Argo CD displays the failed desired revision. `make canary-restore` restores the canonical template through Git; keep traffic running until reconciliation completes.
-
-Demo commands commit only to `gitops-demo`. The next normal pipeline promotion replaces these demo changes with its canonical configuration. Avoid running a demo release concurrently with an application release; conflicting pushes fail rather than force-overwrite another release.
+Then run `make canary-fail` while `make canary-traffic` continues. The canary remains healthy at `/healthz` but deliberately returns 503 for API calls. Prometheus detects the canary's failures and Rollouts aborts to stable routing. Argo CD displays the failed desired revision. Finish with `make canary-restore`, which restores the canonical template through Git; keep traffic running until reconciliation completes. Otherwise the failing revision stays on the branch, for every cluster that follows it, until a later push replaces it, such as the next pipeline promotion.
 
 ## 5. Prepare merge
 
